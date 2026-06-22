@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+
+<meta charset="UTF-8">
+
+<title>鱼拼图小游戏</title>
+
+<style>
+
+body{
+
+margin:0;
+
+background:#9fd8ff;
+
+font-family:微软雅黑;
+
+display:flex;
+
+flex-direction:column;
+
+align-items:center;
+
+}
+
+h1{
+
+margin-top:20px;
+
+}
+
+#game{
+
+width:900px;
+
+height:700px;
+
+position:relative;
+
+}
+
+#board{
+
+width:700px;
+
+height:400px;
+
+position:relative;
+
+margin:auto;
+
+margin-top:20px;
+
+background:#dff4ff;
+
+border-radius:20px;
+
+border:5px solid white;
+
+}
+
+.slot{
+
+position:absolute;
+
+border:2px dashed rgba(0,0,0,0.15);
+
+}
+
+.ghost{
+
+position:absolute;
+
+opacity:0.25;
+
+pointer-events:none;
+
+transform:scale(0.5);
+
+transform-origin:top left;
+
+z-index:0;
+
+}
+
+.piece{
+
+position:absolute;
+
+cursor:grab;
+
+user-select:none;
+
+transition:.15s;
+
+transform:scale(0.5);
+
+transform-origin:top left;
+
+z-index:1;
+
+}
+
+.piece:active{
+
+cursor:grabbing;
+
+transform:scale(0.525);
+
+}
+
+#hintBtn{
+
+display:block;
+
+margin:0 auto 10px;
+
+font-size:16px;
+
+padding:6px 24px;
+
+border:2px solid white;
+
+background:rgba(255,255,255,0.35);
+
+color:#333;
+
+border-radius:8px;
+
+cursor:pointer;
+
+}
+
+#hintBtn:hover{
+
+background:rgba(255,255,255,0.65);
+
+}
+
+#success{
+
+display:none;
+
+text-align:center;
+
+font-size:36px;
+
+background:white;
+
+padding:30px;
+
+border-radius:20px;
+
+box-shadow:0 0 30px rgba(0,0,0,.2);
+
+margin:20px auto 0;
+
+width:300px;
+
+}
+
+#restart{
+
+margin-top:16px;
+
+font-size:20px;
+
+padding:8px 30px;
+
+border:none;
+
+background:#ff7b7b;
+
+color:white;
+
+border-radius:10px;
+
+cursor:pointer;
+
+}
+
+#restart:hover{
+
+background:#ff5252;
+
+}
+
+</style>
+
+</head>
+
+<body>
+
+<h1>🐟 拼出完整的小鱼</h1>
+
+<div id="game">
+
+<button id="hintBtn">👁 隐藏提示</button>
+
+<div id="board">
+
+</div>
+
+<div id="success">
+
+🎉 拼图成功！<br>
+
+<button id="restart">重新开始</button>
+
+</div>
+
+</div>
+
+<script>
+
+//==============================
+
+//鱼部件数据
+
+//==============================
+
+const parts=[
+
+{
+
+name:"head",
+
+img:"head.png",
+
+width:180,
+
+height:220,
+
+targetX:45,
+
+targetY:72
+
+},
+
+{
+
+name:"body",
+
+img:"body.png",
+
+width:320,
+
+height:260,
+
+targetX:224,
+
+targetY:72
+
+},
+
+{
+
+name:"tail",
+
+img:"tail.png",
+
+width:180,
+
+height:180,
+
+targetX:454,
+
+targetY:104
+
+},
+
+{
+
+name:"finTop",
+
+img:"fin_top.png",
+
+width:240,
+
+height:140,
+
+targetX:262,
+
+targetY:24
+
+},
+
+{
+
+name:"finBottom",
+
+img:"fin_bottom.png",
+
+width:240,
+
+height:120,
+
+targetX:245,
+
+targetY:240
+
+}
+
+];
+
+//==============================
+
+const board=document.getElementById("board");
+
+const successSound=new Audio("success.mp3");
+
+let finished=0;
+
+//==============================
+
+//半透明提示底图
+
+//==============================
+
+let ghosts=[];
+
+parts.forEach(item=>{
+
+let g=document.createElement("img");
+
+g.src=item.img;
+
+g.className="ghost";
+
+g.style.left=item.targetX+"px";
+
+g.style.top=item.targetY+"px";
+
+board.appendChild(g);
+
+ghosts.push(g);
+
+});
+
+//==============================
+
+//随机打乱
+
+//==============================
+
+parts.forEach((item,index)=>{
+
+let img=document.createElement("img");
+
+img.src=item.img;
+
+img.className="piece";
+img.dataset.name=item.name;
+
+img.correct=false;
+
+//随机位置
+
+img.style.left=(30+Math.random()*500)+"px";
+
+img.style.top=(420+Math.random()*180)+"px";
+
+board.appendChild(img);
+
+drag(img,item);
+
+});
+
+//==============================
+
+function drag(obj,target){
+
+let ox,oy;
+
+obj.onmousedown=function(e){
+e.preventDefault();
+const boardRect=board.getBoundingClientRect();
+ox=e.clientX-boardRect.left-parseFloat(obj.style.left);
+oy=e.clientY-boardRect.top-parseFloat(obj.style.top);
+
+document.onmousemove=function(ev){
+ev.preventDefault();
+const rect=board.getBoundingClientRect();
+obj.style.left=(ev.clientX-rect.left-ox)+"px";
+obj.style.top=(ev.clientY-rect.top-oy)+"px";
+};
+
+document.onmouseup=function(){
+document.onmousemove=null;
+document.onmouseup=null;
+
+	//检测吸附
+let x=parseFloat(obj.style.left);
+let y=parseFloat(obj.style.top);
+	let dx=Math.abs(x-target.targetX);
+    let dy=Math.abs(y-target.targetY);
+	if(dx<40 && dy<40){
+	obj.style.left=target.targetX+"px";
+	obj.style.top=target.targetY+"px";
+	obj.onmousedown=null;
+	obj.style.cursor="default";
+	obj.correct=true;
+	checkWin();
+	}
+};
+}
+}
+function checkWin(){
+
+let ok=true;
+
+document.querySelectorAll(".piece").forEach(i=>{
+
+if(!i.correct){
+
+ok=false;
+
+}
+
+});
+
+if(ok){
+
+document.getElementById("success").style.display="block";
+
+successSound.play();
+
+}
+
+}
+	//==============================
+
+	//重新开始
+
+	//==============================
+
+	document.getElementById("restart").onclick=function(){
+	document.getElementById("success").style.display="none";
+	ghosts.forEach(g=>g.style.display="");
+	hintOn=true;
+	document.getElementById("hintBtn").textContent="👁 隐藏提示";
+	document.querySelectorAll(".piece").forEach(img=>{
+	img.correct=false;
+	img.style.cursor="grab";
+	img.style.left=(30+Math.random()*500)+"px";
+	img.style.top=(420+Math.random()*180)+"px";
+	let item=parts.find(p=>p.name===img.dataset.name);
+	drag(img,item);
+	});
+	};
+
+		//==============================
+
+		//提示开关
+
+		//==============================
+
+		let hintOn=true;
+		document.getElementById("hintBtn").onclick=function(){
+		hintOn=!hintOn;
+		ghosts.forEach(g=>g.style.display=hintOn?"":"none");
+		this.textContent=hintOn?"👁 隐藏提示":"👁 显示提示";
+		};
+</script>
+
+</body>
+
+</html>
